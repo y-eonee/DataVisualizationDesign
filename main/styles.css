@@ -1455,7 +1455,8 @@ body,body *{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif!importa
 .summary-dist-row.active { color:#fff; }
 .summary-dist-row.active .summary-dist-track i { background:#afe8d5; }
 #summary-terrain[hidden]{display:none}
-#summary-terrain{margin:0 0 12px;background:transparent;font:inherit;font-size:12px;cursor:pointer}
+#summary-terrain{width:100%;margin:0 0 12px;background:#bce8d8;color:#000;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+#summary-terrain:hover{background:#d9fff3;border-color:#d9fff3}
 .detail-visual canvas{cursor:grab}
 .data-explorer { scroll-behavior:auto; overscroll-behavior:auto; scroll-padding-top:8px; }
 .sleep-summary-heading { word-break:keep-all; text-wrap:balance; }
