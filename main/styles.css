@@ -889,7 +889,8 @@ html.globe-embed .detail-screen .detail-layout { grid-template-columns:minmax(0,
 /* Personal social jetlag entry in the explorer panel. */
 .entry-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; }
 .entry-form label { display:grid; gap:6px; min-width:0; font-size:12px; color:#bbb; }
-.entry-form fieldset { grid-column:1 / -1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; padding:0; border:0; }
+.entry-form fieldset { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin:0; padding:0; border:0; }
+.entry-time { display:grid; grid-template-columns:52px repeat(3,minmax(0,1fr)); align-items:center; gap:8px; font-size:12px; color:#bbb; }
 .entry-form legend { margin:0 0 8px; padding:0; font-size:13px; font-weight:600; color:#fff; }
 .entry-form select,.entry-form input { box-sizing:border-box; width:100%; min-width:0; height:40px; padding:0 10px; border:1px solid #444; border-radius:8px; background:#0d0d0d; color:#fff; font:inherit; font-size:13px; color-scheme:dark; }
 .entry-form select:focus,.entry-form input:focus { border-color:#bce8d8; }

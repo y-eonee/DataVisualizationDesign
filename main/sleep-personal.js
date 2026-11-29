@@ -22,20 +22,24 @@
     const jobs = SleepOccupations.definitions;
     for (const job of [jobs.at(-1), ...jobs.slice(0, -1)]) field('occupation').add(new Option(jobName(job.code), job.code || 'none'));
 
-    // Ten-minute steps match the survey data. Each list starts near the usual bed or wake time.
-    for (const [id, firstHour] of [['weekday-bed', 20], ['weekday-wake', 4], ['weekend-bed', 20], ['weekend-wake', 4]]) {
-        for (let step = 0; step < day / 10; step++) {
-            const time = clock(firstHour * 60 + step * 10);
-            field(id).add(new Option(time, time));
-        }
+    // Each time is picked as AM/PM, hour and minute. Ten-minute steps match the survey data.
+    const timeIds = ['weekday-bed', 'weekday-wake', 'weekend-bed', 'weekend-wake'];
+    const part = (id, name) => field(id).querySelector('[data-part="' + name + '"]');
+    for (const id of timeIds) {
+        part(id, 'period').add(new Option('오전', '0'));
+        part(id, 'period').add(new Option('오후', '12'));
+        for (const hour of [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) part(id, 'hour').add(new Option(hour + '시', hour % 12));
+        for (let minute = 0; minute < 60; minute += 10) part(id, 'minute').add(new Option(String(minute).padStart(2, '0') + '분', minute));
+    }
+    // Minutes after midnight, or null while any of the three parts is empty.
+    function readTime(id) {
+        const [period, hour, minute] = ['period', 'hour', 'minute'].map(name => part(id, name).value);
+        return period && hour && minute ? (Number(period) + Number(hour)) * 60 + Number(minute) : null;
     }
 
     function read() {
         const age = field('age').value, occupation = field('occupation').value;
-        const times = ['weekday-bed', 'weekday-wake', 'weekend-bed', 'weekend-wake'].map(id => {
-            const [hour, minute] = field(id).value.split(':').map(Number);
-            return field(id).value ? hour * 60 + minute : null;
-        });
+        const times = timeIds.map(readTime);
         if (age === '' || occupation === '' || times.includes(null)) return {message: '모든 항목을 입력해 주세요.'};
         const [weekdayBed, weekdayWake, weekendBed, weekendWake] = times;
         if (weekdayBed === weekdayWake || weekendBed === weekendWake) return {message: '취침 시각과 기상 시각을 다르게 골라 주세요.'};

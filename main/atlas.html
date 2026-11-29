@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>주말에 몰아자는 것도 게으름일까? - 사회적 시차</title>
-  <link rel="stylesheet" href="styles.css?v=heading">
+  <link rel="stylesheet" href="styles.css?v=parts">
   <script>if (new URLSearchParams(location.search).has('personal')) document.documentElement.classList.add('personal-globe-entry');</script>
 </head>
 <body data-screen="detail" data-entry="globe">
@@ -76,12 +76,12 @@
             <label>연령대<select id="entry-age" required><option value="">선택</option></select></label>
             <label>직업<select id="entry-occupation" required><option value="">선택</option></select></label>
             <fieldset><legend>평일</legend>
-              <label>취침 시각<select id="entry-weekday-bed" required><option value="">선택</option></select></label>
-              <label>기상 시각<select id="entry-weekday-wake" required><option value="">선택</option></select></label>
+              <div id="entry-weekday-bed" class="entry-time" role="group" aria-label="평일 취침 시각"><span>취침 시각</span><select data-part="period" aria-label="평일 취침 시각 오전·오후" required><option value="">오전/오후</option></select><select data-part="hour" aria-label="평일 취침 시각 시" required><option value="">시</option></select><select data-part="minute" aria-label="평일 취침 시각 분" required><option value="">분</option></select></div>
+              <div id="entry-weekday-wake" class="entry-time" role="group" aria-label="평일 기상 시각"><span>기상 시각</span><select data-part="period" aria-label="평일 기상 시각 오전·오후" required><option value="">오전/오후</option></select><select data-part="hour" aria-label="평일 기상 시각 시" required><option value="">시</option></select><select data-part="minute" aria-label="평일 기상 시각 분" required><option value="">분</option></select></div>
             </fieldset>
             <fieldset><legend>주말</legend>
-              <label>취침 시각<select id="entry-weekend-bed" required><option value="">선택</option></select></label>
-              <label>기상 시각<select id="entry-weekend-wake" required><option value="">선택</option></select></label>
+              <div id="entry-weekend-bed" class="entry-time" role="group" aria-label="주말 취침 시각"><span>취침 시각</span><select data-part="period" aria-label="주말 취침 시각 오전·오후" required><option value="">오전/오후</option></select><select data-part="hour" aria-label="주말 취침 시각 시" required><option value="">시</option></select><select data-part="minute" aria-label="주말 취침 시각 분" required><option value="">분</option></select></div>
+              <div id="entry-weekend-wake" class="entry-time" role="group" aria-label="주말 기상 시각"><span>기상 시각</span><select data-part="period" aria-label="주말 기상 시각 오전·오후" required><option value="">오전/오후</option></select><select data-part="hour" aria-label="주말 기상 시각 시" required><option value="">시</option></select><select data-part="minute" aria-label="주말 기상 시각 분" required><option value="">분</option></select></div>
             </fieldset>
             <p id="entry-error" class="entry-error" role="alert" hidden></p>
             <button id="entry-submit" type="submit">확인하기</button>
@@ -227,7 +227,7 @@
   <script src="sleep-occupation-shifts.js"></script>
   <script src="sleep-globe-intro.js?v=stationary-globe"></script>
   <script src="sleep-conclusion.js"></script>
-  <script src="sleep-personal.js?v=dropdown"></script>
+  <script src="sleep-personal.js?v=parts"></script>
   <script>
     const explorerPanel = document.getElementById('detail-panel');
     if (new URLSearchParams(location.search).has('personal')) {
