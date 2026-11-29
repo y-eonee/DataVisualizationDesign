@@ -174,7 +174,7 @@ const SleepLandscape = (() => {
         const phase=mode==='weekday'?0:mode==='weekend'?1:reduced?.5:.5-.5*Math.cos(tau*seconds/15);
         const heights=new Map(nodes.map(n=>[n,heightAt(n,phase)]));
         // The globe center sits below the viewport: only a curved upper surface is seen.
-        const blend=Number(closeup),wide=Math.min(viewport.width,viewport.height)*.295;
+        const blend=Number(closeup),wide=bare?Math.min(viewport.width,viewport.height)*.295:Math.min(viewport.height*.43,viewport.width*.35);
         const scale=camera?.scale ?? (wide+(Math.max(viewport.width*.58,viewport.height*1.10)-wide)*blend)*zoom;
         const cx=camera?.x ?? (viewport.left+viewport.width/2),cy=camera?.y ?? (viewport.top+viewport.height*(.5+.72*Number(closeup)));
         const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);

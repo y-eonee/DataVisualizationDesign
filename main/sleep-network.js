@@ -20,7 +20,7 @@ const SleepNetwork = (() => {
     const comparisonColors=['#F3EDF9','#B9A7E1','#E2C090'];
     const occupationEmphasis=n=>{const i=selection.selectedOccupations.indexOf(n.code);return i<0?null:comparisonColors[i];};
     let targetZoom = 1;
-    const minZoom = .65, maxZoom = 4.8;
+    const minZoom = .45, maxZoom = 4.8;
     const symbolScale = 1.4, mutedOpacity = .035, mutedColor = '#858585';
     const ageLineColors=Object.freeze(Array(6).fill('#A29AAD'));
     const vividColors=new Map();
@@ -242,7 +242,7 @@ const SleepNetwork = (() => {
     }
     function centerOnGroup(id){
         if(id===null||id===undefined){targetZoom=1;if(reduced.matches)zoom=1;schedule();return;}
-        targetZoom=Math.min(maxZoom,1.7);if(reduced.matches)zoom=targetZoom;
+        targetZoom=Math.min(maxZoom,1.2);if(reduced.matches)zoom=targetZoom;
         const list=botanicals.filter(n=>n.groupId===id&&n.land?.normal);
         if(!list.length)return;
         let x=0,y=0,z=0;for(const n of list){x+=n.land.normal.x;y+=n.land.normal.y;z+=n.land.normal.z;}
@@ -355,14 +355,14 @@ const SleepNetwork = (() => {
         const targetPitch = Math.atan2(y, Math.hypot(x,z));
         const shift = (location.shift > 0 ? '+' : location.shift < 0 ? '−' : '') + Math.abs(location.shift) + '분';
         personalMarker.querySelector('span').textContent = '비슷한 기상 패턴 · 내 시차 ' + shift;
-        targetZoom = Math.min(maxZoom, 2.15);
+        targetZoom = Math.min(maxZoom, 1.5);
         pauseRotation(5000);
         velocityYaw = 0; velocityPitch = 0;
         selection.selectedAgeGroup = location.age;
         applySelection(false);
         // One route wraps around the globe and ends on the matching sleep data.
         personalRoute = {points: routeTo(personalPoint), progress: 0, started: performance.now(), targetYaw, targetPitch};
-        targetZoom = 1.15;
+        targetZoom = .85;
         if (reduced.matches) {
             finishFlight();
             zoom = targetZoom;
@@ -393,7 +393,7 @@ const SleepNetwork = (() => {
         personalRoute.progress = 1;
         yaw = personalRoute.targetYaw;
         pitch = Math.max(-1.25, Math.min(1.25, personalRoute.targetPitch));
-        targetZoom = Math.min(maxZoom, 2.15);
+        targetZoom = Math.min(maxZoom, 1.5);
     }
     const flightDuration = 4600;
     function fly(now, dt) {
@@ -406,7 +406,7 @@ const SleepNetwork = (() => {
         const follow = 1 - Math.exp(-5 * dt);
         yaw = wrapAngle(yaw + wrapAngle(-Math.atan2(p.x, p.z) - yaw) * follow);
         pitch += (Math.max(-1.25, Math.min(1.25, Math.atan2(p.y, Math.hypot(p.x, p.z)))) - pitch) * follow;
-        if (linear > .72) targetZoom = Math.min(maxZoom, 2.15);
+        if (linear > .72) targetZoom = Math.min(maxZoom, 1.5);
     }
     function updateSamplingSummary(onScreen) {
         if(!occupationData)return;

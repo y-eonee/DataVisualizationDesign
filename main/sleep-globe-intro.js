@@ -19,7 +19,7 @@
         const to = {
             x: globe.left + globe.width / 2,
             y: globe.top + globe.height / 2,
-            scale: Math.min(globe.width, globe.height) * .295
+            scale: Math.min(globe.height * .43, globe.width * .35)
         };
         const camera = {...from};
         const duration = 1050;
