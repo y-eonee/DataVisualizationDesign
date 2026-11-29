@@ -610,10 +610,10 @@ a.detail-back:focus-visible {
 .data-explorer .explorer-heading {
     margin: 0 0 18px;
     color: #fff;
-    font-size: clamp(23px,2.5vw,34px);
-    font-weight: 700;
-    letter-spacing: -.04em;
-    line-height: 1.22;
+    font-size: clamp(20px,2.1vw,30px);
+    font-weight: 650;
+    letter-spacing: -.045em;
+    line-height: 1.35;
 }
 .data-explorer h4 { margin: 12px 0; font-size: 15px; font-weight: 600; }
 .data-explorer .age-person-count b { font-size: 34px; }
