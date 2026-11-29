@@ -1,12 +1,12 @@
 // Statistical model uses exact CSV companion rows, never display coordinates.
 const SleepNetworkData = (() => {
     const definitions = [
-        {id:0,name:'10s',min:10,max:19,color:'#AF91AF'},
-        {id:1,name:'20s',min:20,max:29,color:'#B5A2CD'},
-        {id:2,name:'30s',min:30,max:39,color:'#88AFC5'},
-        {id:3,name:'40s',min:40,max:49,color:'#D59789'},
-        {id:4,name:'50s',min:50,max:59,color:'#C18FA9'},
-        {id:5,name:'60+',min:60,max:Infinity,color:'#D5C28E'}
+        {id:0,name:'10대',min:10,max:19,color:'#AF91AF'},
+        {id:1,name:'20대',min:20,max:29,color:'#B5A2CD'},
+        {id:2,name:'30대',min:30,max:39,color:'#88AFC5'},
+        {id:3,name:'40대',min:40,max:49,color:'#D59789'},
+        {id:4,name:'50대',min:50,max:59,color:'#C18FA9'},
+        {id:5,name:'60대 이상',min:60,max:Infinity,color:'#D5C28E'}
     ];
     const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
     const averageCurve = curves => Float32Array.from({length:144},(_,t)=>mean(curves.map(c=>c[t]))??0);

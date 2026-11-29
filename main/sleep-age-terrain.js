@@ -86,6 +86,8 @@ const SleepAgeTerrainData = (() => {
     let terrain = null;
     let ageGroup = null;
     let personalCell = null;
+    let openedPersonal = null;
+    const ageFilter = document.getElementById('terrain-age-filter');
     let faces = [];
     let closing = false;
     const views = {
@@ -414,10 +416,30 @@ const SleepAgeTerrainData = (() => {
     chart.addEventListener('pointerleave', () => { tooltip.hidden = true; });
     new ResizeObserver(draw).observe(plot);
 
+    function syncAgeFilter() {
+        if (!ageFilter.childElementCount) {
+            for (const {id, name} of SleepNetwork.model.groups) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = name;
+                button.dataset.terrainAge = id;
+                button.disabled = !SleepNetwork.model.groups[id].stats.people;
+                button.addEventListener('click', () => {
+                    if (id !== ageGroup.id && !closing) SleepNetwork.switchAgeTerrain(id);
+                });
+                ageFilter.append(button);
+            }
+        }
+        for (const button of ageFilter.children) button.setAttribute('aria-pressed', String(Number(button.dataset.terrainAge) === ageGroup.id));
+    }
+
     window.addEventListener('sleepageopen', event => {
-        if (dialog.open) return;
-        const {group, personal} = event.detail;
+        const {group} = event.detail;
+        const switching = dialog.open;
+        if (!switching) openedPersonal = event.detail.personal;
+        const personal = openedPersonal && (!switching || openedPersonal.age === group.id) ? openedPersonal : null;
         ageGroup = group;
+        syncAgeFilter();
         terrain = SleepAgeTerrainData.build(group, DATA);
         personalCell = personal ? SleepAgeTerrainData.cellAt(personal.weekday, personal.shift) : null;
         document.getElementById('terrain-personal-position').textContent = personalCell
@@ -433,6 +455,8 @@ const SleepAgeTerrainData = (() => {
         occupationButton.hidden = !terrain.count;
         const totals = Array.from({length: SleepAgeTerrainData.binCount}, (_, bin) => terrain.cells.reduce((sum, column) => sum + column[bin], 0));
         document.getElementById('terrain-bin-summary').textContent = totals.flatMap((count, bin) => count ? [SleepAgeTerrainData.range(bin) + ' ' + count.toLocaleString() + '명'] : []).join(' · ');
+        // Switching ages inside the open dialog keeps the current camera angle.
+        if (switching) { draw(); return; }
         SleepNetwork.stop();
         dialog.showModal();
         dialog.scrollTop = 0;

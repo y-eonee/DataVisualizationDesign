@@ -178,16 +178,6 @@ const SleepNetwork = (() => {
         });
         applySelection(false); updateTime(); return model;
     }
-    function transitionTarget(indices) {
-        const result = {x: 0, y: 0, z: 0}; let count = 0;
-        for (const i of indices) {
-            const node = graph?.recordNodes.get(i); if (!node) continue;
-            const p = rotate(node.v); result.x += p.x; result.y += p.y; result.z += p.z; count++;
-        }
-        if (!count) return null;
-        for (const k of ['x', 'y', 'z']) result[k] /= count;
-        return result;
-    }
     function updateInfo(){
         if(!model)return;
         const preview=hover!==null&&selection.selectedAgeGroup===null&&!selection.selectedOccupations.length?model.groups[hover]:null;
@@ -278,6 +268,7 @@ const SleepNetwork = (() => {
         applySelection(false);
         window.dispatchEvent(new CustomEvent('sleepageopen', {detail: {group, personal}}));
     }
+    function switchAgeTerrain(id) {openAgeTerrain(id); centerOnGroup(id);}
     let personalTurn = null;
     let personalPoint = null;
     let personalResult = null;
@@ -724,13 +715,12 @@ const SleepNetwork = (() => {
         document.querySelectorAll('[data-sleep-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render();
     });
     addEventListener('sleepdetailready', start);
-    addEventListener('sleepatlasreturn', () => {stop();selection.selectedAgeGroup=null;selection.selectedOccupation=null;selection.selectedOccupations=[];occupationFocus=null;window.sleepAgeSelection=null;window.sleepOccupationSelection=null;});
     $('occupation-clear').addEventListener('click',clearSceneSelection);
     $('map').addEventListener('pointercancel',cancelPointer);
     $('map').addEventListener('lostpointercapture',()=>{if(pointer)cancelPointer();});
     addEventListener('blur',cancelPointer);
     document.addEventListener('visibilitychange', () => {previous = null; if (document.hidden) {cancelPointer();if (frame) cancelAnimationFrame(frame); frame = 0;} else schedule();});
-    return {prepare, transitionTarget, draw, down, move, up, leave, wheel, stop, focusPersonalLocation,
+    return {prepare, draw, down, move, up, leave, wheel, stop, focusPersonalLocation, switchAgeTerrain,
         setIntroCamera(camera) { introCamera = camera; },
         get model() {return model;}, get nodes() {return nodes;}, get projected() {return projected;},
         get mode() {return mode;}, get time() {return time;}, get selectedId() {return selected;}, get network() {return graph;},
