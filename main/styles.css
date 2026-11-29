@@ -881,3 +881,8 @@ body,body *{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif!importa
 .data-explorer *:focus, .data-explorer *:focus-visible,
 .data-explorer button:focus-visible, .data-explorer summary:focus-visible,
 .data-explorer a:focus-visible, .data-explorer canvas:focus-visible { outline: none !important; box-shadow: none; -webkit-tap-highlight-color: transparent; }
+
+/* Rotate-only globe framed by the intro page. */
+html.globe-embed .detail-header,html.globe-embed #detail-panel,html.globe-embed #hover-detail,html.globe-embed #globe-loading { display:none !important; }
+html.globe-embed .detail-screen { padding:0 !important; gap:0 !important; grid-template-rows:minmax(0,1fr) !important; }
+html.globe-embed .detail-screen .detail-layout { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; gap:0 !important; }

@@ -7,7 +7,7 @@ window.AtlasTransition = (() => {
 
     function syncSurface() {
         const rect = detailVisual.getBoundingClientRect(),
-            dpr = Math.min(devicePixelRatio || 1, 2);
+            dpr = Math.min(devicePixelRatio || 1, document.documentElement.classList.contains('globe-embed') ? 1.5 : 2);
         canvas.width = Math.round(rect.width * dpr);
         canvas.height = Math.round(rect.height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, -rect.left * dpr, -rect.top * dpr);

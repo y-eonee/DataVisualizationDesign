@@ -36,6 +36,15 @@
     .intro-leaving .intro-fixed-brand,.intro-leaving .intro-fixed-scroll{opacity:0;pointer-events:none}
     .intro-leaving .intro-orbit{z-index:10}
     .globe-entered .intro-orbit{display:none}
+    .globe-reveal.is-embedded{visibility:visible;clip-path:none;inset:auto;left:76%;top:50%;width:min(50vw,90svh);height:min(50vw,90svh);translate:-50% -50%;z-index:2;cursor:grab;animation:globe-in .5s ease both}
+    .globe-exploring .intro-orbit{opacity:0}
+    @keyframes globe-in{from{opacity:0;scale:.9}to{opacity:1;scale:1}}
+    @media(max-width:900px){.globe-reveal.is-embedded{left:50%;top:74%;width:min(82vw,46svh);height:min(82vw,46svh)}}
+    .intro-flight{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;overflow:hidden;visibility:hidden}
+    .intro-flight.is-flying{visibility:visible}
+    .intro-flight path{fill:#fff}
+    .intro-flight polyline{fill:none;stroke:url(#flight-fade);stroke-width:1.3;stroke-linecap:round;stroke-dasharray:3 7}
+    .intro-leaving .intro-flight{display:none}
     .orbit-dot{fill:currentColor}
     .orbit-extra{
       color:#fff;transform-box:view-box;transform-origin:50% 50%;
@@ -89,7 +98,7 @@
     .brand,.scroll-link{font:500 .74rem/1.35 "IBM Plex Mono",monospace;letter-spacing:.13em;text-transform:uppercase}
     .brand{font-size:12px;letter-spacing:0;font-weight:400;color:#d0d0d0}
     .hero-copy{margin-top:7.1svh}
-    .hero-title{margin:0;font-family:"Malgun Gothic","Noto Sans KR",Arial,sans-serif;font-size:clamp(2rem,5.1vw,4.6rem);font-weight:400;letter-spacing:-.065em;line-height:1.23}
+    .hero-title{margin:0;font-family:"Malgun Gothic","Noto Sans KR",Arial,sans-serif;font-size:clamp(2rem,5.1vw,4.6rem);font-weight:800;letter-spacing:-.065em;line-height:1.23}
     .title-mask{display:block;overflow:hidden;padding:.08em .15em .15em 0;margin-bottom:-.15em}
     .title-mask:nth-child(2){padding-left:0}
     .hero-subtitle{margin:3.2svh 0 0;font-size:clamp(.95rem,2.05vw,1.85rem);line-height:1.5;letter-spacing:-.06em;font-weight:400}
@@ -207,6 +216,11 @@
       </g>
     </svg>
   </div>
+  <svg class="intro-flight" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="flight-fade" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".65"/></linearGradient></defs>
+    <polyline/>
+    <g><path transform="translate(-12 -12)" d="M22 12c0-.9-.8-1.5-1.8-1.5h-4.7L10.2 2H8.1l2.6 8.5H5.9L4 8.2H2.4L3.6 12l-1.2 3.8H4l1.9-2.3h4.8L8.1 22h2.1l5.3-8.5h4.7c1 0 1.8-.6 1.8-1.5z"/></g>
+  </svg>
   <span class="intro-fixed-brand">SLEEP ATLAS</span>
   <button class="intro-fixed-scroll" type="button" aria-label="다음 화면으로 스크롤">SCROLL ↓</button>
   <main>
@@ -432,6 +446,70 @@
       event.preventDefault();
       advanceStep(1);
     });
+    // The definition page ("비행기를 타지 않아도") sends a small plane from the left into the orbit.
+    const flight = (() => {
+      const layer = document.querySelector('.intro-flight');
+      const plane = layer.querySelector('g');
+      const trail = layer.querySelector('polyline');
+      const fade = layer.querySelector('linearGradient');
+      const orbit = document.querySelector('.intro-orbit');
+      const duration = 2800;
+      let frame = 0;
+      let timer = 0;
+      function stop() {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        layer.classList.remove('is-flying');
+      }
+      // Curves under the body copy, then climbs into the centre of the orbit.
+      function point(t) {
+        const bounds = orbit.getBoundingClientRect();
+        const end = [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2];
+        const path = [[-40, innerHeight * .8], [innerWidth * .28, innerHeight * .92], [innerWidth * .56, innerHeight * .74], end];
+        const u = 1 - t;
+        return [0, 1].map(i => u * u * u * path[0][i] + 3 * u * u * t * path[1][i] + 3 * u * t * t * path[2][i] + t * t * t * path[3][i]);
+      }
+      function draw(progress) {
+        const t = progress * progress * (3 - 2 * progress);
+        const [x, y] = point(t);
+        const [ax, ay] = point(Math.max(0, t - .01));
+        const [bx, by] = point(Math.min(1, t + .01));
+        const angle = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+        // Shrinks and fades over the last stretch so it reads as flying into the sphere.
+        const landing = Math.max(0, (t - .72) / .28);
+        plane.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${1.25 * (1 - .85 * landing)})`);
+        plane.style.opacity = 1 - landing * landing;
+        const tail = Math.max(0, t - .22);
+        const points = Array.from({length: 24}, (_, i) => point(tail + (t - tail) * i / 23));
+        trail.setAttribute('points', points.map(p => p.join(',')).join(' '));
+        trail.style.opacity = 1 - landing;
+        const [sx, sy] = points[0];
+        for (const [name, value] of Object.entries({x1: sx, y1: sy, x2: x, y2: y})) fade.setAttribute(name, value);
+      }
+      function play() {
+        stop();
+        if (reducedMotion.matches) return;
+        timer = setTimeout(() => {
+          const started = performance.now();
+          draw(0);
+          layer.classList.add('is-flying');
+          function tick(now) {
+            const progress = Math.max(0, Math.min(1, (now - started) / duration));
+            draw(progress);
+            if (progress < 1) { frame = requestAnimationFrame(tick); return; }
+            stop();
+            orbit.querySelector('svg').animate?.(
+              [{transform: 'scale(1)'}, {transform: 'scale(1.07)'}, {transform: 'scale(1)'}],
+              {duration: 620, easing: 'cubic-bezier(.22,.68,.28,1)'});
+          }
+          frame = requestAnimationFrame(tick);
+        }, 450);
+      }
+      return {play, stop};
+    })();
+    const definitionStep = pages.findIndex(page => page.id === 'definition') + 2;
+    addEventListener('introstep', event => event.detail === definitionStep ? flight.play() : flight.stop());
+
     updateStep();
     document.querySelectorAll('.definition-scroll').forEach(button => button.addEventListener('click', () => advanceStep(1)));
     document.querySelector('.intro-fixed-scroll').addEventListener('click', () => advanceStep(1));
@@ -543,9 +621,28 @@
         globeFrame.src = link.href + '?orbit-reveal=1';
         document.body.append(globeFrame);
       }
+      // The exploration guide shows the real globe; elsewhere the frame stays paused to save power.
+      const exploreStep = pages.findIndex(page => page.querySelector('#background-title')) + 2;
+      function showGlobe(shown) {
+        globeFrame?.classList.toggle('is-embedded', shown);
+        document.body.classList.toggle('globe-exploring', shown);
+      }
+      function syncGlobe() {
+        if (leaving || !globeFrame) return;
+        const exploring = currentStep === exploreStep;
+        if (!exploring) showGlobe(false);
+        globeReady.then(() => {
+          if (!leaving) globeFrame.contentWindow.setGlobeMode?.(currentStep === exploreStep ? 'embed' : 'paused');
+        });
+      }
+      window.addEventListener('globemode', event => {
+        if (!leaving) showGlobe(event.detail === 'embed' && currentStep === exploreStep);
+      });
       window.addEventListener('introstep', event => {
         if (event.detail >= 2) prepareGlobe();
+        syncGlobe();
       });
+      if (currentStep >= 2) {prepareGlobe(); syncGlobe();}
       async function enterGlobe() {
         if (leaving) return;
         leaving = true;
@@ -556,6 +653,8 @@
         }
 
         await globeReady;
+        showGlobe(false);
+        globeFrame.contentWindow.setGlobeMode?.('full');
         document.body.classList.add('intro-leaving');
 
         const bounds = orbit.getBoundingClientRect();

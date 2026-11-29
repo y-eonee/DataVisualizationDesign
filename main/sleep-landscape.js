@@ -139,7 +139,7 @@ const SleepLandscape = (() => {
             n.land.rootRadius=(1+parent.land.terrainHeight)/dot(n.land.normal,p);n.land.parentKey=parent.key;
         }
     }
-    function draw(ctx,nodes,{closeup=true,viewport,camera,yaw,pitch,zoom,opacity,matches,filtered,groups,hover,mode='compare',time=0,seconds=0,reduced=false,ageColors=Array(6).fill('#A29AAD'),emphasis=()=>null,personalPoint=null}){
+    function draw(ctx,nodes,{closeup=true,bare=false,viewport,camera,yaw,pitch,zoom,opacity,matches,filtered,groups,hover,mode='compare',time=0,seconds=0,reduced=false,ageColors=Array(6).fill('#A29AAD'),emphasis=()=>null,personalPoint=null}){
         const phase=mode==='weekday'?0:mode==='weekend'?1:reduced?.5:.5-.5*Math.cos(tau*seconds/15);
         const heights=new Map(nodes.map(n=>[n,heightAt(n,phase)]));
         // The globe center sits below the viewport: only a curved upper surface is seen.
@@ -282,10 +282,10 @@ const SleepLandscape = (() => {
         if(!closeup)for(let id=0;id<6;id++){
             const n=nodes.find(n=>n.groupId===id);if(!n||rotate(n.ageAnchor).z<.06)continue;
             const p=project(times(n.ageAnchor,1.55)),g=groups[id];
-            labels.push({id,x:p.x,y:p.y,text:viewport.width<650?g.name:g.name+' / '+g.stats.people.toLocaleString()});
+            labels.push({id,x:bare?Math.max(viewport.left+60,Math.min(viewport.right-60,p.x)):p.x,y:p.y,text:viewport.width<650?g.name:g.name+' / '+g.stats.people.toLocaleString()});
         }
         for(const p of labels){ctx.globalAlpha=opacity;ctx.font='12px Arial';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillRect(p.x-58,p.y-12,116,17);ctx.fillStyle='#DED7E8';ctx.fillText(p.text,p.x,p.y);}
-        if(!closeup){ctx.globalAlpha=opacity*.85;ctx.fillStyle='#C7BFD2';ctx.font='11px Arial';ctx.textAlign='left';
+        if(!closeup&&!bare){ctx.globalAlpha=opacity*.85;ctx.fillStyle='#C7BFD2';ctx.font='11px Arial';ctx.textAlign='left';
         ctx.fillText('SLEEP GLOBE / SIX AGE TERRITORIES',viewport.left+18,viewport.top+26);
         ctx.fillStyle='#8E8799';ctx.fillText(viewport.width<650?'Cluster hue: leading occupation · faint: smaller groups':'Cluster hue: largest recorded occupation · fainter: lower respondent share · area: people',viewport.left+18,viewport.bottom-18);
         }

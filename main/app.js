@@ -17,6 +17,11 @@ canvas.addEventListener('pointercancel', () => SleepNetwork.leave());
 canvas.addEventListener('pointerleave', () => SleepNetwork.leave());
 canvas.addEventListener('wheel', e => {
     e.preventDefault();
+    // Inside the intro page the wheel turns pages instead of zooming.
+    if (globeMode === 'embed') {
+        parent.document.body.dispatchEvent(new parent.WheelEvent('wheel', {deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, bubbles: true, cancelable: true}));
+        return;
+    }
     SleepNetwork.wheel(e);
 }, {passive: false});
 function resize() {
@@ -25,5 +30,29 @@ function resize() {
 }
 addEventListener('resize', resize);
 document.fonts.ready.then(resize);
+
+// The intro page frames this globe as 'embed' (rotate only), 'paused' (hidden) or 'full'.
+let globeMode = null;
+function applyGlobeMode() {
+    if (!globeMode || !SleepNetwork.model) return;
+    if (globeMode !== 'paused') {
+        document.documentElement.classList.toggle('globe-embed', globeMode === 'embed');
+        SleepNetwork.setEmbedded(globeMode === 'embed');
+        AtlasTransition.syncSurface();
+        SleepNetwork.resume();
+        render();
+    } else SleepNetwork.stop();
+    if (parent !== window) parent.dispatchEvent(new parent.CustomEvent('globemode', {detail: globeMode}));
+}
+window.setGlobeMode = mode => {
+    globeMode = mode;
+    applyGlobeMode();
+};
+addEventListener('sleepdetailready', applyGlobeMode);
+addEventListener('keydown', e => {
+    if (globeMode !== 'embed' || !['ArrowDown', 'PageDown', ' ', 'ArrowUp', 'PageUp'].includes(e.key)) return;
+    e.preventDefault();
+    parent.document.body.dispatchEvent(new parent.KeyboardEvent('keydown', {key: e.key, bubbles: true, cancelable: true}));
+});
 
 requestAnimationFrame(() => setTimeout(() => AtlasTransition.openGlobe(), 0));

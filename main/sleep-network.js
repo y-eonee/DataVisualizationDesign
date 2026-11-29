@@ -268,6 +268,14 @@ const SleepNetwork = (() => {
         applySelection(false);
         window.dispatchEvent(new CustomEvent('sleepageopen', {detail: {group, personal}}));
     }
+    // Embedded in the intro page: the globe only rotates, without hover, selection or zoom.
+    let embedded = false;
+    function setEmbedded(value) {
+        if (embedded === value) return;
+        embedded = value;
+        cancelPendingHover(); hover = null; hoverNode = null; hoverPoint = null; showHoverDetail(null);
+        zoom = targetZoom = 1;
+    }
     function switchAgeTerrain(id) {openAgeTerrain(id); centerOnGroup(id);}
     let personalTurn = null;
     let personalPoint = null;
@@ -516,7 +524,7 @@ const SleepNetwork = (() => {
         const started=performance.now();viewport=$('detail-visual').getBoundingClientRect();
         context.save();
         if(AtlasTransition.stage==='detail'){context.globalAlpha=1;context.fillStyle=C.palette.background;context.fillRect(viewport.left,viewport.top,viewport.width,viewport.height);}
-        const views=SleepLandscape.draw(context,botanicals,{closeup:false,viewport,camera:introCamera,yaw,pitch,zoom,opacity,matches:matchesMarker,filtered:!!occupationFocus,groups:model.groups,hover:hover??selected,mode,time,seconds:animationSeconds,reduced:reduced.matches,ageColors:ageLineColors,emphasis:occupationEmphasis,personalPoint:personalTurn ? null : personalPoint});
+        const views=SleepLandscape.draw(context,botanicals,{closeup:false,bare:embedded,viewport,camera:introCamera,yaw,pitch,zoom,opacity,matches:matchesMarker,filtered:!!occupationFocus,groups:model.groups,hover:hover??selected,mode,time,seconds:animationSeconds,reduced:reduced.matches,ageColors:ageLineColors,emphasis:occupationEmphasis,personalPoint:personalTurn ? null : personalPoint});
         if (personalMarker) {
             const marker = views.personalMarker;
             personalMarker.hidden = !marker;
@@ -610,6 +618,7 @@ const SleepNetwork = (() => {
     const wrapAngle=value=>Math.atan2(Math.sin(value),Math.cos(value));
     function pauseRotation(delay=300) {rotationResumeAt=performance.now()+delay;}
     function move(e) {
+        if(embedded&&!pointer)return;
         if(pointer){
             if(e.pointerId!==undefined&&pointer.id!==e.pointerId)return;
             const now=performance.now(),dt=Math.max(1/240,Math.min(.08,(now-pointer.time)/1000));
@@ -637,7 +646,8 @@ const SleepNetwork = (() => {
         const held=pointer,now=performance.now(),d=Math.max(held.distance,Math.hypot(e.clientX-held.sx,e.clientY-held.sy));
         pointer=null;pauseRotation(120);
         if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
-        if(d<5){
+        if(d<5&&embedded){velocityYaw=0;velocityPitch=0;}
+        else if(d<5){
             velocityYaw=0;velocityPitch=0;
             const label = labels.find(item => Math.hypot(item.x - e.clientX, item.y - e.clientY) < 24);
             const marker = nearest(e.clientX, e.clientY);
@@ -683,6 +693,8 @@ const SleepNetwork = (() => {
     function schedule() {if (!frame && playing && !document.hidden && AtlasTransition.stage === 'detail') frame = requestAnimationFrame(tick);}
     function tick(now) {
         frame = 0; if (!playing || document.hidden || AtlasTransition.stage !== 'detail') {previous = null; return;}
+        // The small intro globe redraws at about 24fps unless it is being dragged.
+        if(embedded&&!pointer&&previous!==null&&now-previous<40){schedule();return;}
         if(previous!==null)document.documentElement.dataset.frameIntervalMs=(now-previous).toFixed(1);
         const dt = previous === null ? 0 : Math.min(.25, Math.max(0, (now - previous) / 1000)); previous = now;
         zoom+=(targetZoom-zoom)*(reduced.matches?1:1-Math.exp(-12*dt));
@@ -720,7 +732,7 @@ const SleepNetwork = (() => {
     $('map').addEventListener('lostpointercapture',()=>{if(pointer)cancelPointer();});
     addEventListener('blur',cancelPointer);
     document.addEventListener('visibilitychange', () => {previous = null; if (document.hidden) {cancelPointer();if (frame) cancelAnimationFrame(frame); frame = 0;} else schedule();});
-    return {prepare, draw, down, move, up, leave, wheel, stop, focusPersonalLocation, switchAgeTerrain,
+    return {prepare, draw, down, move, up, leave, wheel, stop, resume: start, setEmbedded, focusPersonalLocation, switchAgeTerrain,
         setIntroCamera(camera) { introCamera = camera; },
         get model() {return model;}, get nodes() {return nodes;}, get projected() {return projected;},
         get mode() {return mode;}, get time() {return time;}, get selectedId() {return selected;}, get network() {return graph;},
