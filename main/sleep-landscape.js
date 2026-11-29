@@ -139,7 +139,38 @@ const SleepLandscape = (() => {
             n.land.rootRadius=(1+parent.land.terrainHeight)/dot(n.land.normal,p);n.land.parentKey=parent.key;
         }
     }
-    function draw(ctx,nodes,{closeup=true,bare=false,viewport,camera,yaw,pitch,zoom,opacity,matches,filtered,groups,hover,mode='compare',time=0,seconds=0,reduced=false,ageColors=Array(6).fill('#A29AAD'),emphasis=()=>null,personalPoint=null}){
+    const planeOutline='M22 12c0-.9-.8-1.5-1.8-1.5h-4.7L10.2 2H8.1l2.6 8.5H5.9L4 8.2H2.4L3.6 12l-1.2 3.8H4l1.9-2.3h4.8L8.1 22h2.1l5.3-8.5h4.7c1 0 1.8-.6 1.8-1.5z';
+    let planePath=null;
+    // The flown part of the personal route; segments behind the sphere are drawn faintly.
+    function drawRoute(ctx,{points,progress},project,{cx,cy,scale,opacity}){
+        const head=progress*(points.length-1),last=Math.floor(head),mix=head-last;
+        const flown=points.slice(0,last+1);
+        if(last<points.length-1){const a=points[last],b=points[last+1];flown.push({x:a.x+(b.x-a.x)*mix,y:a.y+(b.y-a.y)*mix,z:a.z+(b.z-a.z)*mix});}
+        const screen=flown.map(p=>project(p));
+        ctx.save();ctx.lineCap='round';
+        for(const [color,width,strength] of [['#000',5,.55],['#bce8d8',2,1]]){
+            ctx.strokeStyle=color;ctx.lineWidth=width;
+            for(const front of [false,true]){
+                ctx.globalAlpha=opacity*strength*(front?1:.28);ctx.beginPath();
+                for(let i=1;i<screen.length;i++){
+                    const a=screen[i-1],b=screen[i],visible=b.z>=0||Math.hypot(b.x-cx,b.y-cy)>scale;
+                    if(visible!==front)continue;
+                    ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+                }
+                ctx.stroke();
+            }
+        }
+        if(progress<1&&screen.length>1&&typeof Path2D==='function'){
+            const tip=screen[screen.length-1];
+            let from=screen[screen.length-2];
+            for(let i=screen.length-2;i>=0&&Math.hypot(tip.x-from.x,tip.y-from.y)<4;i--)from=screen[i];
+            planePath??=new Path2D(planeOutline);
+            ctx.globalAlpha=opacity;ctx.translate(tip.x,tip.y);ctx.rotate(Math.atan2(tip.y-from.y,tip.x-from.x));ctx.scale(1.5,1.5);ctx.translate(-12,-12);
+            ctx.strokeStyle='#000';ctx.lineWidth=2.5;ctx.stroke(planePath);ctx.fillStyle='#fff';ctx.fill(planePath);
+        }
+        ctx.restore();
+    }
+    function draw(ctx,nodes,{closeup=true,bare=false,viewport,camera,yaw,pitch,zoom,opacity,matches,filtered,groups,hover,mode='compare',time=0,seconds=0,reduced=false,ageColors=Array(6).fill('#A29AAD'),emphasis=()=>null,personalPoint=null,route=null}){
         const phase=mode==='weekday'?0:mode==='weekend'?1:reduced?.5:.5-.5*Math.cos(tau*seconds/15);
         const heights=new Map(nodes.map(n=>[n,heightAt(n,phase)]));
         // The globe center sits below the viewport: only a curved upper surface is seen.
@@ -285,10 +316,7 @@ const SleepLandscape = (() => {
             labels.push({id,x:bare?Math.max(viewport.left+60,Math.min(viewport.right-60,p.x)):p.x,y:p.y,text:viewport.width<650?g.name:g.name+' / '+g.stats.people.toLocaleString()});
         }
         for(const p of labels){ctx.globalAlpha=opacity;ctx.font='12px Arial';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillRect(p.x-58,p.y-12,116,17);ctx.fillStyle='#DED7E8';ctx.fillText(p.text,p.x,p.y);}
-        if(!closeup&&!bare){ctx.globalAlpha=opacity*.85;ctx.fillStyle='#C7BFD2';ctx.font='11px Arial';ctx.textAlign='left';
-        ctx.fillText('SLEEP GLOBE / SIX AGE TERRITORIES',viewport.left+18,viewport.top+26);
-        ctx.fillStyle='#8E8799';ctx.fillText(viewport.width<650?'Cluster hue: leading occupation · faint: smaller groups':'Cluster hue: largest recorded occupation · fainter: lower respondent share · area: people',viewport.left+18,viewport.bottom-18);
-        }
+        if (route) drawRoute(ctx, route, project, {cx, cy, scale, opacity});
         if (personalPoint) {
             const marker = project(personalPoint);
             if (marker.z > 0 && marker.x > viewport.left && marker.x < viewport.right

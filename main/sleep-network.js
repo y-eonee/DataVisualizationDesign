@@ -252,7 +252,7 @@ const SleepNetwork = (() => {
         personalTurn={started:performance.now(),yaw,pitch,yawDistance:wrapAngle(targetYaw-yaw),targetPitch};
         schedule();
     }
-    function chooseAge(id){selection.selectedAgeGroup=id;applySelection();centerOnGroup(id);}
+    function chooseAge(id){if(personalResult)hidePersonal();selection.selectedAgeGroup=id;applySelection();centerOnGroup(id);}
     function clearOccupationFocus(redraw=true){selection.selectedOccupation=null;selection.selectedOccupations=[];applySelection(redraw);}
     function select(id,redraw=true){selection.selectedAgeGroup=selection.selectedAgeGroup===id?null:id;applySelection(redraw);}
     function clearSceneSelection(){selection.selectedAgeGroup=null;selection.selectedOccupation=null;selection.selectedOccupations=[];applySelection();}
@@ -280,6 +280,7 @@ const SleepNetwork = (() => {
     let personalTurn = null;
     let personalPoint = null;
     let personalResult = null;
+    let personalRoute = null;
     const personalMarker = $('personal-globe-marker');
     const personalCard = $('personal-result-card');
     const signedMinutes = value => (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value).toLocaleString('ko-KR') + '분';
@@ -314,12 +315,16 @@ const SleepNetwork = (() => {
         scale.querySelector('span:last-of-type').textContent = signedMinutes(limit);
         personalResult = location;
     }
-    function dismissPersonalLocation() {
+    function hidePersonal() {
         personalPoint = null;
         personalTurn = null;
         personalResult = null;
+        personalRoute = null;
         personalMarker.hidden = true;
         personalCard.hidden = true;
+    }
+    function dismissPersonalLocation() {
+        hidePersonal();
         targetZoom = 1;
         if (reduced.matches) zoom = 1;
         clearSceneSelection();
@@ -329,7 +334,7 @@ const SleepNetwork = (() => {
     });
     document.addEventListener('click', event => {
         if (!personalPoint || AtlasTransition.stage !== 'detail' || $('age-terrain').open) return;
-        if (event.target.closest('#personal-result-card, canvas, button, a, summary, input, select')) return;
+        if (event.target.closest('#personal-result-card, #personal-entry, canvas, button, a, summary, input, select')) return;
         dismissPersonalLocation();
     });
     function focusPersonalLocation(location) {
@@ -339,7 +344,8 @@ const SleepNetwork = (() => {
         const matches = sameOccupation.length ? sameOccupation : paired;
         const score = node => Math.hypot(distance(node.weekdayWake, location.weekdayWake), distance(node.weekendWake, location.weekendWake));
         const nearest = matches.reduce((best, node) => !best || score(node) < score(best) ? node : best, null);
-        if (!nearest) return;
+        if (!nearest) return false;
+        hidePersonal();
         setPersonalResult(location, model.groups[location.age]);
         const {normal, rootRadius} = nearest.land;
         const radius = rootRadius + .12;
@@ -351,20 +357,56 @@ const SleepNetwork = (() => {
         personalMarker.querySelector('span').textContent = '비슷한 기상 패턴 · 내 시차 ' + shift;
         targetZoom = Math.min(maxZoom, 2.15);
         pauseRotation(5000);
-        personalTurn = {
-            started: performance.now(), yaw, pitch,
-            yawDistance: wrapAngle(targetYaw - yaw), targetPitch
-        };
+        velocityYaw = 0; velocityPitch = 0;
         selection.selectedAgeGroup = location.age;
         applySelection(false);
+        // One route wraps around the globe and ends on the matching sleep data.
+        personalRoute = {points: routeTo(personalPoint), progress: 0, started: performance.now(), targetYaw, targetPitch};
+        targetZoom = 1.15;
         if (reduced.matches) {
-            yaw = targetYaw;
-            pitch = targetPitch;
+            finishFlight();
             zoom = targetZoom;
-            personalTurn = null;
             render();
         }
         schedule();
+        window.dispatchEvent(new CustomEvent('sleeppersonal', {detail: location}));
+        return true;
+    }
+    function routeTo(point) {
+        const length = Math.hypot(point.x, point.y, point.z);
+        const end = {x: point.x / length, y: point.y / length, z: point.z / length};
+        // A tangent at the destination, tilted so the great circle crosses the globe diagonally.
+        const flat = Math.hypot(end.x, end.z) || 1;
+        const east = {x: end.z / flat, y: 0, z: -end.x / flat};
+        const north = {x: end.y * east.z - end.z * east.y, y: end.z * east.x - end.x * east.z, z: end.x * east.y - end.y * east.x};
+        const tilt = .5;
+        const side = {x: east.x * Math.cos(tilt) + north.x * Math.sin(tilt), y: east.y * Math.cos(tilt) + north.y * Math.sin(tilt), z: east.z * Math.cos(tilt) + north.z * Math.sin(tilt)};
+        return Array.from({length: 181}, (_, i) => {
+            const t = i / 180, angle = Math.PI * 1.6 * (1 - t);
+            const radius = 1.07 * (1 - t) + length * t + .13 * Math.sin(Math.PI * t);
+            const at = axis => (end[axis] * Math.cos(angle) + side[axis] * Math.sin(angle)) * radius;
+            return {x: at('x'), y: at('y'), z: at('z')};
+        });
+    }
+    function finishFlight() {
+        if (!personalRoute || personalRoute.progress === 1) return;
+        personalRoute.progress = 1;
+        yaw = personalRoute.targetYaw;
+        pitch = Math.max(-1.25, Math.min(1.25, personalRoute.targetPitch));
+        targetZoom = Math.min(maxZoom, 2.15);
+    }
+    const flightDuration = 4600;
+    function fly(now, dt) {
+        const route = personalRoute;
+        const linear = Math.max(0, Math.min(1, (now - route.started) / flightDuration));
+        if (linear === 1) {finishFlight(); return;}
+        route.progress = linear * linear * (3 - 2 * linear);
+        // The camera trails the plane so the route is seen wrapping the sphere.
+        const p = route.points[Math.round(route.progress * (route.points.length - 1))];
+        const follow = 1 - Math.exp(-5 * dt);
+        yaw = wrapAngle(yaw + wrapAngle(-Math.atan2(p.x, p.z) - yaw) * follow);
+        pitch += (Math.max(-1.25, Math.min(1.25, Math.atan2(p.y, Math.hypot(p.x, p.z)))) - pitch) * follow;
+        if (linear > .72) targetZoom = Math.min(maxZoom, 2.15);
     }
     function updateSamplingSummary(onScreen) {
         if(!occupationData)return;
@@ -524,7 +566,7 @@ const SleepNetwork = (() => {
         const started=performance.now();viewport=$('detail-visual').getBoundingClientRect();
         context.save();
         if(AtlasTransition.stage==='detail'){context.globalAlpha=1;context.fillStyle=C.palette.background;context.fillRect(viewport.left,viewport.top,viewport.width,viewport.height);}
-        const views=SleepLandscape.draw(context,botanicals,{closeup:false,bare:embedded,viewport,camera:introCamera,yaw,pitch,zoom,opacity,matches:matchesMarker,filtered:!!occupationFocus,groups:model.groups,hover:hover??selected,mode,time,seconds:animationSeconds,reduced:reduced.matches,ageColors:ageLineColors,emphasis:occupationEmphasis,personalPoint:personalTurn ? null : personalPoint});
+        const views=SleepLandscape.draw(context,botanicals,{closeup:false,bare:embedded,viewport,camera:introCamera,yaw,pitch,zoom,opacity,matches:matchesMarker,filtered:!!occupationFocus,groups:model.groups,hover:hover??selected,mode,time,seconds:animationSeconds,reduced:reduced.matches,ageColors:ageLineColors,emphasis:occupationEmphasis,personalPoint:personalTurn || personalRoute?.progress < 1 ? null : personalPoint,route:personalRoute});
         if (personalMarker) {
             const marker = views.personalMarker;
             personalMarker.hidden = !marker;
@@ -533,7 +575,7 @@ const SleepNetwork = (() => {
                 personalMarker.style.top = marker.y + 'px';
             }
         }
-        if (personalCard) personalCard.hidden = !personalResult || !!personalTurn;
+        if (personalCard) personalCard.hidden = !personalResult || !!personalTurn || personalRoute?.progress < 1;
         projected=views;labels=views.labels;drawHoverOutline(context);context.restore();
         $('comparison-phase').textContent=views.phaseLabel;
         updateSamplingSummary(views.length);
@@ -637,6 +679,7 @@ const SleepNetwork = (() => {
     }
     function down(e) {
         if(pointer||(e.button!==undefined&&e.button!==0))return;
+        finishFlight();
         const now=performance.now();velocityYaw=0;velocityPitch=0;autoRate=0;
         pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,distance:0,time:now,vx:0,vy:0,moved:false};
         hoverPoint=null;hoverNode=null;cancelPendingHover();tooltip.hidden=true;showHoverDetail(null);canvas.setPointerCapture(e.pointerId);
@@ -700,7 +743,9 @@ const SleepNetwork = (() => {
         zoom+=(targetZoom-zoom)*(reduced.matches?1:1-Math.exp(-12*dt));
         if(Math.abs(targetZoom-zoom)<.0001)zoom=targetZoom;
         time = (time + dt * 144 / daySeconds) % 144; animationSeconds += dt;
-        if (personalTurn) {
+        if (personalRoute && personalRoute.progress < 1 && !pointer) {
+            fly(now, dt);
+        } else if (personalTurn) {
             const {started, yaw: fromYaw, pitch: fromPitch, yawDistance, targetPitch} = personalTurn;
             const progress = Math.min(1, Math.max(0, (now - started) / 1050));
             const eased = progress * progress * (3 - 2 * progress);
@@ -721,7 +766,7 @@ const SleepNetwork = (() => {
         updateTime(); render(); schedule();
     }
     function start() {playing = true; previous = null; schedule();}
-    function stop() {cancelPendingHover(); hoverNode = null; hover = null; showHoverDetail(null); playing = false; previous = null; pointer = null;personalTurn=null;velocityYaw=0;velocityPitch=0;autoRate=0; hoverPoint = null; tooltip.hidden = true; if (frame) cancelAnimationFrame(frame); frame = 0;}
+    function stop() {finishFlight(); cancelPendingHover(); hoverNode = null; hover = null; showHoverDetail(null); playing = false; previous = null; pointer = null;personalTurn=null;velocityYaw=0;velocityPitch=0;autoRate=0; hoverPoint = null; tooltip.hidden = true; if (frame) cancelAnimationFrame(frame); frame = 0;}
     document.querySelectorAll('[data-sleep-mode]').forEach(b => b.onclick = () => {
         if (b.disabled) return; mode = b.dataset.sleepMode;
         document.querySelectorAll('[data-sleep-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render();

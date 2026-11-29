@@ -74,7 +74,7 @@ const SleepSummaryChart = (() => {
             element.setAttribute('aria-pressed', String(selectedBand === index));
         });
         document.getElementById('summary-caption').textContent = summary
-            ? '호·막대 = 수면 구간 · 점 = 중간 시각 · 민트 평일, 흰색 주말. 개인별 시차의 절댓값으로 구간을 나누고 선택한 응답자의 시차를 평균했습니다. 선택한 구간을 다시 누르면 전체를 봅니다.'
+            ? '호·막대 = 수면 구간 · 점 = 중간 시각 · 민트는 평일, 흰색은 주말. 개인별 시차의 절댓값으로 구간을 나누고 선택한 응답자의 시차 평균을 냈습니다. 선택한 구간을 다시 누르면 전체가 보입니다.'
             : '선택한 구간에 평일·주말을 모두 기록한 응답자가 없습니다.';
         draw();
     }
