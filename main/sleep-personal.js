@@ -22,6 +22,14 @@
     const jobs = SleepOccupations.definitions;
     for (const job of [jobs.at(-1), ...jobs.slice(0, -1)]) field('occupation').add(new Option(jobName(job.code), job.code || 'none'));
 
+    // Ten-minute steps match the survey data. Each list starts near the usual bed or wake time.
+    for (const [id, firstHour] of [['weekday-bed', 20], ['weekday-wake', 4], ['weekend-bed', 20], ['weekend-wake', 4]]) {
+        for (let step = 0; step < day / 10; step++) {
+            const time = clock(firstHour * 60 + step * 10);
+            field(id).add(new Option(time, time));
+        }
+    }
+
     function read() {
         const age = field('age').value, occupation = field('occupation').value;
         const times = ['weekday-bed', 'weekday-wake', 'weekend-bed', 'weekend-wake'].map(id => {
