@@ -595,20 +595,23 @@ const SleepNetwork = (() => {
         }
         return result;
     }
-    const hoverDelay = 1200;
+    // Moving onto another datum switches the card at once; only leaving to empty space waits briefly.
+    const clearDelay = 250;
     function refreshHover() {
         const node = nearest(hoverPoint.x, hoverPoint.y)?.node ?? null;
         $('map').style.cursor = node ? 'pointer' : '';
         tooltip.hidden = true;
-        // The first datum appears at once. Replacing or clearing it waits until the cursor settles.
-        if (!hoverNode) {if (node || hover !== null) commitHover(node); return;}
-        if (node?.key === hoverNode.key) {cancelPendingHover(); return;}
-        if (pendingHover && pendingHover.key === node?.key) return;
-        cancelPendingHover();
-        pendingHover = {key: node?.key, timer: setTimeout(() => {
-            pendingHover = null; commitHover(node);
+        if (node) {
+            cancelPendingHover();
+            if (node.key !== hoverNode?.key) commitHover(node);
+            return;
+        }
+        if (!hoverNode) {if (hover !== null) commitHover(null); return;}
+        if (pendingHover) return;
+        pendingHover = {key: null, timer: setTimeout(() => {
+            pendingHover = null; commitHover(null);
             if (playing) schedule(); else render();
-        }, hoverDelay)};
+        }, clearDelay)};
     }
     function cancelPendingHover() {
         if (pendingHover) clearTimeout(pendingHover.timer);
