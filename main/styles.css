@@ -908,3 +908,7 @@ html.globe-embed .detail-screen .detail-layout { grid-template-columns:minmax(0,
 .personal-result-actions button.is-primary { background:#bce8d8; color:#000; }
 /* On narrow screens the card would cover the form; the panel shows the same comparison. */
 @media(max-width:760px) { #personal-result-card { display:none; } }
+/* Credits at the bottom of the explorer panel. */
+.data-explorer .panel-members { margin-top:8px; padding:24px 0 32px; border-top:1px solid #363636; }
+.data-explorer .panel-members h4 { margin:0 0 8px; font:500 11px/1.4 "IBM Plex Mono",monospace; letter-spacing:.06em; color:var(--muted); }
+.data-explorer .panel-members p { margin:0; font-size:14px; line-height:1.6; color:#fff; letter-spacing:-.02em; }
