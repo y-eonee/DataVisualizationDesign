@@ -34,7 +34,7 @@ document.fonts.ready.then(resize);
 // The intro page frames this globe as 'embed' (rotate only), 'paused' (hidden) or 'full'.
 let globeMode = null;
 // Framed by the intro page: hide the side panel from the first paint, before the mode message arrives.
-if (new URLSearchParams(location.search).has('orbit-reveal')) document.documentElement.classList.add('globe-embed');
+if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('globe-embed');
 function applyGlobeMode() {
     if (!globeMode || !SleepNetwork.model) return;
     if (globeMode !== 'paused') {

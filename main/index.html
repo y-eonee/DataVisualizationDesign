@@ -15,7 +15,7 @@
     a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:6px}
 
     /* Background: the real globe keeps rotating; a dim layer sits on top so text stays legible. */
-    .globe-bg{position:fixed;inset:0;width:100%;height:100%;border:0;background:#050408;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease;transform:scale(var(--globe-scale,1));will-change:transform}
+    .globe-bg{position:fixed;inset:0;width:100%;height:100%;border:0;background:#050408;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
     .globe-bg.is-ready{opacity:1}
     .dim{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:var(--dim);
       background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(0,0,0,.67),rgba(0,0,0,.87))}
@@ -62,12 +62,14 @@
     .intro-flight polyline{fill:none;stroke:url(#flight-fade);stroke-width:1.3;stroke-linecap:round;stroke-dasharray:3 7}
     .intro-flight circle{fill:none;stroke:#fff}
 
-    /* Leaving to the atlas */
-    .curtain{position:fixed;inset:0;background:#000;z-index:20;opacity:0;pointer-events:none;transition:opacity .45s ease}
-    .intro-leaving .curtain{opacity:1}
-    .globe-entered .curtain{opacity:0;transition-duration:.7s}
-    .globe-entered main,.globe-entered .dim,.globe-entered .scroll-fixed,.globe-entered .intro-flight{display:none}
-    .globe-entered .globe-bg{pointer-events:auto;transform:none;z-index:9}
+    /* Leaving to the atlas: the full globe opens as a growing aperture. */
+    .globe-reveal{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;z-index:9;visibility:hidden;clip-path:circle(0 at 50% 50%)}
+    .reveal-rings{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none;overflow:visible}
+    .reveal-rings circle{fill:none;stroke-width:1.4}
+    .intro-leaving main,.intro-leaving .scroll-fixed,.intro-leaving .intro-flight{pointer-events:none}
+    .intro-leaving .scroll-fixed{opacity:0}
+    .globe-entered main,.globe-entered .dim,.globe-entered .scroll-fixed,.globe-entered .intro-flight,.globe-entered .globe-bg{display:none}
+    .globe-entered .globe-reveal{clip-path:none;pointer-events:auto}
 
     @media(prefers-reduced-motion:reduce){
       *,*::before,*::after{animation:none!important;transition:none!important}
@@ -85,7 +87,6 @@
     <g><path transform="translate(-12 -12)" d="M22 12c0-.9-.8-1.5-1.8-1.5h-4.7L10.2 2H8.1l2.6 8.5H5.9L4 8.2H2.4L3.6 12l-1.2 3.8H4l1.9-2.3h4.8L8.1 22h2.1l5.3-8.5h4.7c1 0 1.8-.6 1.8-1.5z"/></g>
   </svg>
   <button class="scroll-fixed" type="button" aria-label="다음 화면으로 스크롤">SCROLL <span aria-hidden="true">↓</span></button>
-  <div class="curtain" aria-hidden="true"></div>
   <main>
     <header class="sec sec-hero" data-sec>
       <div class="sec-inner">
@@ -167,7 +168,7 @@
     // ---- Chewy scroll: velocity squash/stretch, slow globe zoom, dim fade -----
     const root = document.documentElement;
     let lastY = scrollY, lastTime = performance.now();
-    let offset = 0, stretch = 0, globeScale = 1, dim = 1, ticking = false;
+    let offset = 0, stretch = 0, dim = 1, ticking = false;
     function physics(now) {
       ticking = false;
       if (leaving) return;
@@ -182,30 +183,75 @@
       const move = reducedMotion.matches ? 0 : 1;
       offset += (clamp(-velocity * .018, -22, 22) * move - offset) * follow;
       stretch += (clamp(Math.abs(velocity) * .000045, 0, .05) * move - stretch) * follow;
-      globeScale += ((1 + progress * .3) - globeScale) * (1 - Math.exp(-3 * dt));
       dim += ((1 - .5 * outroProgress) - dim) * (1 - Math.exp(-4 * dt));
       root.style.setProperty('--sy', offset.toFixed(2) + 'px');
       root.style.setProperty('--sq', (1 + stretch).toFixed(4));
-      root.style.setProperty('--globe-scale', globeScale.toFixed(4));
       root.style.setProperty('--dim', dim.toFixed(3));
       scrollButton.classList.toggle('is-hidden', outro.top < innerHeight * .5);
-      if (Math.abs(offset) > .05 || stretch > .0005 || Math.abs(velocity) > 1 || Math.abs(globeScale - (1 + progress * .3)) > .001) schedule();
+      if (Math.abs(offset) > .05 || stretch > .0005 || Math.abs(velocity) > 1) schedule();
     }
     function schedule() { if (!ticking) { ticking = true; requestAnimationFrame(physics); } }
     addEventListener('scroll', schedule, {passive: true});
     addEventListener('resize', schedule);
     scrollButton.addEventListener('click', () => {
-      const next = sections.find(section => section.getBoundingClientRect().top > innerHeight * .25);
-      if (next) next.scrollIntoView({behavior: reducedMotion.matches ? 'auto' : 'smooth'});
+      const index = Math.min(sections.length - 1, settled + 1);
+      settled = index;
+      if (reducedMotion.matches) scrollTo(0, sectionTop(index)); else glideTo(sectionTop(index));
     });
+
+    // ---- Auto-centre: past a small threshold, glide to the next/previous title ----
+    let settled = 0, snapTimer = 0, gliding = 0, userScroll = false;
+    const sectionTop = index => sections[index].offsetTop;
+    function glideTo(top) {
+      cancelAnimationFrame(gliding);
+      const from = scrollY, distance = top - from;
+      if (Math.abs(distance) < 2) return;
+      const duration = clamp(500 + Math.abs(distance) * .35, 600, 1100);
+      const started = performance.now();
+      const step = now => {
+        const t = clamp((now - started) / duration, 0, 1);
+        // easeOutBack: lands with a small, springy overshoot.
+        const c = 1.25, eased = 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
+        scrollTo(0, from + distance * eased);
+        if (t < 1) gliding = requestAnimationFrame(step);
+        else { scrollTo(0, top); gliding = 0; }
+      };
+      gliding = requestAnimationFrame(step);
+    }
+    function snap() {
+      if (leaving || gliding) return;
+      const y = scrollY;
+      const height = innerHeight;
+      // Nearest section; skip sections taller than the screen so their text stays reachable.
+      let nearest = 0;
+      sections.forEach((section, i) => { if (Math.abs(sectionTop(i) - y) < Math.abs(sectionTop(nearest) - y)) nearest = i; });
+      if (sections[nearest].offsetHeight > height * 1.05) { settled = nearest; return; }
+      const delta = y - sectionTop(settled);
+      let target = settled;
+      // A long jump (scrollbar drag, End key) lands on the nearest title; a short push moves one step.
+      if (Math.abs(delta) >= height * .9) target = nearest;
+      else if (Math.abs(delta) > height * .12) target = clamp(settled + (delta > 0 ? 1 : -1), 0, sections.length - 1);
+      if (sections[target].offsetHeight > height * 1.05) { settled = target; return; }
+      settled = target;
+      if (reducedMotion.matches) scrollTo(0, sectionTop(target)); else glideTo(sectionTop(target));
+    }
+    function stopGlide() { cancelAnimationFrame(gliding); gliding = 0; }
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(name => addEventListener(name, stopGlide, {passive: true}));
+    addEventListener('scroll', () => {
+      if (gliding) return;
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(snap, 140);
+    }, {passive: true});
+    addEventListener('resize', () => { settled = sections.findIndex(section => Math.abs(section.offsetTop - scrollY) < innerHeight / 2); if (settled < 0) settled = 0; });
 
     // ---- Background globe: the real atlas, rotate-only, behind the dim -------
     const globeFrame = document.querySelector('.globe-bg');
     const globeReady = new Promise(resolve => globeFrame.addEventListener('load', resolve, {once: true}));
     window.addEventListener('globemode', () => { if (!leaving) globeFrame.classList.add('is-ready'); });
-    globeFrame.src = link.getAttribute('href') + '?orbit-reveal=1&v=2';
+    globeFrame.src = link.getAttribute('href') + '?orbit-reveal=1&embed=1&v=3';
     globeReady.then(() => { try { globeFrame.contentWindow.setGlobeMode?.('embed'); } catch {} });
-    setTimeout(() => globeFrame.classList.add('is-ready'), 15000);
+    // If the mode message never arrives (e.g. cross-origin file://), still fade the globe in once it has loaded.
+    globeReady.then(() => setTimeout(() => globeFrame.classList.add('is-ready'), 1500));
 
     // ---- Plane: from the globe, through the dim, toward the text -------------
     const flight = (() => {
@@ -269,28 +315,99 @@
       for (const entry of entries) entry.isIntersecting ? flight.play() : flight.stop();
     }, {threshold: .55}).observe(document.getElementById('definition'));
 
-    // ---- Leaving: curtain, then hand the same frame over to the full atlas ----
+    // ---- Leaving: the full globe opens like an aperture from the centre ------------
+    let revealFrame = null, revealReady = null;
+    function prepareReveal() {
+      if (revealFrame) return;
+      revealFrame = document.createElement('iframe');
+      revealFrame.className = 'globe-reveal';
+      revealFrame.title = '수면 데이터 구 탐색';
+      revealReady = new Promise(resolve => revealFrame.addEventListener('load', resolve, {once: true}));
+      revealFrame.src = link.getAttribute('href') + '?orbit-reveal=1&v=3'; // no `embed`: this one keeps the side panel
+      document.body.append(revealFrame);
+    }
+    // Warm the full globe up while the last screen is on show so the opening starts instantly.
+    new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) prepareReveal(); }, {threshold: .2}).observe(document.getElementById('outro'));
+    const ringColors = ['#F2A8CB', '#F2DC83', '#9FDAD8', '#82CDEA', '#B3A1EA'];
     async function enterGlobe() {
       if (leaving) return;
       leaving = true;
       flight.stop();
-      if (reducedMotion.matches) { location.assign(link.href); return; }
+      stopGlide();
+      prepareReveal();
       document.body.classList.add('intro-leaving');
-      await Promise.all([globeReady, new Promise(resolve => setTimeout(resolve, 480))]);
-      try { globeFrame.contentWindow.setGlobeMode?.('full'); } catch { location.assign(link.href); return; }
+      await revealReady;
+      try { revealFrame.contentWindow.setGlobeMode?.('full'); } catch (error) { console.warn('globe mode switch failed', error); }
+      await new Promise(resolve => setTimeout(resolve, 350));
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const rings = document.createElementNS(svgNamespace, 'svg');
+      rings.setAttribute('class', 'reveal-rings');
+      rings.setAttribute('aria-hidden', 'true');
+      const circles = ringColors.map(color => {
+        const circle = document.createElementNS(svgNamespace, 'circle');
+        circle.setAttribute('stroke', color);
+        circle.setAttribute('cx', innerWidth / 2);
+        circle.setAttribute('cy', innerHeight / 2);
+        rings.append(circle);
+        return circle;
+      });
+      document.body.append(rings);
+      revealFrame.style.visibility = 'visible';
+      const main = document.querySelector('main');
+      const opening = Math.hypot(innerWidth, innerHeight) / 2 + 30;
+      // A short version for reduced-motion users: the opening is user-triggered, so it still plays.
+      const duration = reducedMotion.matches ? 700 : 1900;
+      const started = performance.now();
+      await new Promise(resolve => {
+        function open(now) {
+          const progress = clamp((now - started) / duration, 0, 1);
+          const eased = progress * progress * (3 - 2 * progress);
+          const radius = opening * Math.pow(eased, 1.3);
+          revealFrame.style.clipPath = `circle(${radius}px at 50% 50%)`;
+          const fade = 1 - clamp((progress - .8) / .2, 0, 1);
+          circles.forEach((circle, index) => {
+            circle.setAttribute('r', radius + index * 26 * eased);
+            circle.style.opacity = String((index ? .4 : .95) * fade);
+          });
+          main.style.opacity = String(1 - clamp(progress / .45, 0, 1));
+          main.style.transform = `scale(${1 + .08 * eased})`;
+          if (progress < 1) requestAnimationFrame(open); else resolve();
+        }
+        requestAnimationFrame(open);
+      });
+      rings.remove();
+      try { globeFrame.contentWindow.setGlobeMode?.('paused'); } catch {}
+      // Make sure the full atlas (side panel included) is what stays on screen.
+      try {
+        revealFrame.contentWindow.setGlobeMode?.('full');
+        revealFrame.contentDocument.documentElement.classList.remove('globe-embed');
+      } catch (error) { console.warn('could not show the atlas panel', error); }
       document.body.classList.remove('intro-leaving');
       document.body.classList.add('globe-entered');
-      globeFrame.classList.add('is-ready');
+      revealFrame.style.clipPath = '';
       history.pushState({globe: true}, '', link.href);
       document.title = 'Sleep Atlas — Social Jetlag';
-      globeFrame.removeAttribute('aria-hidden');
-      globeFrame.removeAttribute('tabindex');
-      globeFrame.focus();
+      revealFrame.focus();
     }
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       enterGlobe();
+    });
+    // Scrolling or pressing down once more at the very bottom opens it too.
+    let bottomSince = 0;
+    const atBottom = () => scrollY >= document.documentElement.scrollHeight - innerHeight - 3;
+    addEventListener('scroll', () => { if (!atBottom()) bottomSince = 0; else if (!bottomSince) bottomSince = performance.now(); }, {passive: true});
+    const bottomReady = () => bottomSince && performance.now() - bottomSince > 650 && !gliding;
+    addEventListener('wheel', event => { if (event.deltaY > 12 && atBottom() && bottomReady()) enterGlobe(); }, {passive: true});
+    let touchY = null;
+    addEventListener('touchstart', event => { touchY = event.touches[0].clientY; }, {passive: true});
+    addEventListener('touchend', event => {
+      if (touchY !== null && touchY - event.changedTouches[0].clientY > 40 && atBottom() && bottomReady()) enterGlobe();
+      touchY = null;
+    }, {passive: true});
+    addEventListener('keydown', event => {
+      if (['ArrowDown', 'PageDown', 'End', ' '].includes(event.key) && !event.target.closest('a,button') && atBottom() && bottomReady()) enterGlobe();
     });
     addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     schedule();
